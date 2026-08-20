@@ -43,6 +43,17 @@ def test_quick_add_has_feedback_and_guards():
     assert "Adding image…" in html and "Adding…" in html                 # in-flight feedback
 
 
+def test_task_rows_wrap_and_offer_date_sorting():
+    html = client.get("/").text
+
+    assert "white-space:normal; overflow-wrap:anywhere" in html
+    assert 'id="sort-select"' in html
+    assert 'value="created-desc"' in html
+    assert 'value="modified-desc"' in html
+    assert "Created " in html and "Modified " in html
+    assert 'id="readonly-badge"' in html
+
+
 def test_attach_promise_always_settles():
     """uploadAttachmentTo() must never hang: a never-settling Promise would leave
     CREATING=true and the Add button stuck disabled. Both failure paths (file-read
@@ -94,6 +105,22 @@ def test_sidebar_endpoint_never_500s():
     assert r.status_code == 200
     body = r.json()
     assert "ok" in body and "sidebar" in body
+
+
+def test_sidebar_reports_explicit_read_only(monkeypatch):
+    monkeypatch.setenv("SUUR_THINGS_READ_ONLY", "1")
+    body = client.get("/api/sidebar").json()
+
+    assert body["read_only"] is True
+    assert body["auth"] is False
+
+
+def test_explicit_read_only_blocks_dashboard_quick_add(monkeypatch):
+    monkeypatch.setenv("SUUR_THINGS_READ_ONLY", "1")
+    body = client.post("/api/add", json={"kind": "todo", "title": "must not be created"}).json()
+
+    assert body["ok"] is False
+    assert "SUUR_THINGS_READ_ONLY" in body["error"]
 
 
 @pytest.mark.skipif(not _things_available(), reason="Things database not available")

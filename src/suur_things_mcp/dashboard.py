@@ -49,7 +49,7 @@ from starlette.routing import Route
 from . import __version__, reads
 from . import config as boardcfg
 from . import organize as organizer
-from .urlscheme import ThingsURLError, execute
+from .urlscheme import ThingsURLError, execute, read_only
 
 # In-memory organize jobs (single uvicorn worker). job_id -> dict.
 _ORGANIZE_JOBS: dict[str, dict] = {}
@@ -192,7 +192,12 @@ async def _cursor(_request: Request) -> JSONResponse:
 async def _sidebar(_request: Request) -> JSONResponse:
     try:
         sidebar = await run_in_threadpool(reads.sidebar)
-        return JSONResponse({"ok": True, "auth": bool(_auth_token()), "sidebar": sidebar})
+        return JSONResponse({
+            "ok": True,
+            "auth": bool(_auth_token()) and not read_only(),
+            "read_only": read_only(),
+            "sidebar": sidebar,
+        })
     except Exception as exc:  # noqa: BLE001
         return JSONResponse({"ok": False, "error": str(exc), "sidebar": {}})
 

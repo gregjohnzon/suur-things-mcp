@@ -106,13 +106,14 @@
     border:1px dashed var(--pill-border); border-radius:8px; text-align:center; }
   body.dragging-task .heading-dropzone { display:block; }       /* only show while dragging a task */
   .heading-dropzone.drop { border-color:var(--accent); color:var(--text); background:var(--row-hover); }
-  .row { display:flex; align-items:center; gap:11px; padding:6px 8px; border-radius:7px; cursor:pointer; max-width:760px; user-select:none; }
+  .row { display:flex; align-items:flex-start; gap:11px; padding:7px 8px; border-radius:7px; cursor:pointer; max-width:760px; user-select:none; }
   .row.selected { background:var(--row-sel); }
   .row.selected .box { border-color:var(--accent); }
   .row:hover { background:var(--row-hover); }
   .row.is-done .title { color:var(--muted); }
   .box { width:17px; height:17px; flex:0 0 17px; border:1.5px solid var(--check-border);
     border-radius:5px; display:flex; align-items:center; justify-content:center;
+    margin-top:1px;
     transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
   .row .box:hover { border-color:var(--accent); }
   /* the ✓ pops from 0.6 (never 0) the moment the box is clicked */
@@ -123,8 +124,10 @@
   .box.done::after { color:#fff; transform:scale(1); opacity:1; }
   .box.cancel { background:var(--muted); border-color:var(--muted); }
   .box.cancel::after { content:"✕"; color:#fff; font-size:10px; transform:scale(1); opacity:1; }
-  .title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .meta { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+  .title-stack { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .title { min-width:0; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
+  .date-meta { color:var(--muted); font-size:10.5px; font-variant-numeric:tabular-nums; line-height:1.25; }
+  .meta { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex:0 0 auto; margin-top:1px; }
   .pill { font-size:11px; padding:2px 8px; border:0; background:var(--chip-bg); color:var(--chip-fg); border-radius:11px; white-space:nowrap; }
   .note-ico { color:var(--muted); font-size:12px; }
   .att-ico { color:var(--muted); display:inline-flex; align-items:center; }
@@ -160,11 +163,16 @@
   .viewtog.show { display:inline-flex; }
   .vt { border:0; background:transparent; color:var(--chip-fg); font:inherit; font-size:12.5px; padding:4px 12px; border-radius:6px; cursor:pointer; }
   .vt.on { background:var(--main-bg); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08); font-weight:600; }
+  .sort-select { border:0; border-right:1px solid var(--divider); background:transparent; color:var(--chip-fg); font:inherit;
+    font-size:12px; padding:4px 9px 4px 7px; outline:none; cursor:pointer; border-radius:6px 0 0 6px; }
 
   /* ⌘K command palette */
   .cmdk-btn { margin-left:20px; display:flex; align-items:center; gap:8px; width:280px; max-width:40vw; font:inherit;
     font-size:13px; padding:6px 11px; border-radius:8px; border:1px solid var(--divider); background:var(--side-bg); color:var(--muted); cursor:pointer; }
   .cmdk-btn:hover { border-color:var(--pill-border); }
+  .iconbtn:disabled { opacity:.35; cursor:not-allowed; }
+  .ro-badge { display:none; color:var(--muted); background:var(--chip-bg); border:1px solid var(--divider); border-radius:10px;
+    font-size:10.5px; font-weight:600; letter-spacing:.03em; padding:3px 8px; text-transform:uppercase; }
   .cmdk-btn svg { width:14px; height:14px; flex:0 0 14px; }
   .cmdk-btn .ck-ph { flex:1; text-align:left; }
   .kbd { font-size:11px; border:1px solid var(--pill-border); border-radius:5px; padding:0 5px; color:var(--muted); }
@@ -434,6 +442,7 @@
     <span class="ck-ph">Search &amp; commands</span><span class="kbd">⌘K</span>
   </button>
   <span class="grow"></span>
+  <span class="ro-badge" id="readonly-badge">Read only</span>
   <button class="iconbtn" id="add-btn" title="Add to-do or project">＋</button>
   <button class="iconbtn" id="prefs-btn" title="Preferences">⚙</button>
   <button class="iconbtn" id="theme" title="Toggle light/dark">◐</button>
@@ -454,6 +463,13 @@
         <button class="vt" id="rollup-vt">Project tasks</button>
       </div>
       <div class="viewtog" id="viewtog">
+        <select class="sort-select" id="sort-select" title="Sort tasks">
+          <option value="things">Things order</option>
+          <option value="created-desc">Created, newest</option>
+          <option value="created-asc">Created, oldest</option>
+          <option value="modified-desc">Modified, newest</option>
+          <option value="modified-asc">Modified, oldest</option>
+        </select>
         <button class="vt" id="vt-list">List</button>
         <button class="vt" id="vt-matrix">Matrix</button>
         <button class="vt" id="vt-levels">Levels</button>
@@ -582,7 +598,7 @@
 
 <script nonce="__CSP_NONCE__">
 const $ = (s, r=document) => r.querySelector(s);
-let AUTH=false, SIDEBAR=null, CONFIG={boards:[],priority:{},priority_levels:[],area_prefs:{}};
+let AUTH=false, READ_ONLY=false, SIDEBAR=null, CONFIG={boards:[],priority:{},priority_levels:[],area_prefs:{}};
 let MODE="list", CUR_BOARD=null, SEL=null, EDIT_ID=null, CURRENT_ID="today", TODAY_CACHE=[];
 let LAST_ITEMS={}, ORG_SUG=[];
 let COLLAPSED=new Set(JSON.parse(localStorage.getItem("collapsed-areas")||"[]"));
@@ -750,8 +766,10 @@ function ckCommands(){
   (CONFIG.boards||[]).forEach(b=>out.push({label:b.name, hint:"Board", icon:SVG.board, run:()=>go("#b/"+encodeURIComponent(b.id))}));
   ((SIDEBAR&&SIDEBAR.areas)||[]).forEach(a=>a.projects.forEach(p=>out.push({label:p.title, hint:"Project", icon:"", run:()=>go("#l/"+encodeURIComponent(p.uuid))})));
   ((SIDEBAR&&SIDEBAR.arealess)||[]).forEach(p=>out.push({label:p.title, hint:"Project", icon:"", run:()=>go("#l/"+encodeURIComponent(p.uuid))}));
-  out.push({label:"New to-do…", hint:"Create", icon:"", run:()=>{closeCmdk(); openCreate("todo");}});
-  out.push({label:"New project…", hint:"Create", icon:"", run:()=>{closeCmdk(); openCreate("project");}});
+  if(!READ_ONLY){
+    out.push({label:"New to-do…", hint:"Create", icon:"", run:()=>{closeCmdk(); openCreate("todo");}});
+    out.push({label:"New project…", hint:"Create", icon:"", run:()=>{closeCmdk(); openCreate("project");}});
+  }
   out.push({label:"New board", hint:"Create", icon:"", run:()=>{closeCmdk(); newBoard();}});
   out.push({label:"Organize this list ✨", hint:"Agent", icon:"", run:()=>{ if(SEL){ closeCmdk(); startOrganize(SEL.id,"organize"); } else alert("Open a list first."); }});
   out.push({label:"Triage Inbox ✨", hint:"Agent", icon:"", run:()=>{ closeCmdk(); startOrganize("inbox","triage"); }});
@@ -844,7 +862,10 @@ function ckScroll(){ const box=$("#cmdk-list"), sel=box.children[CK_SEL]; if(sel
 // --- sidebar ---
 async function loadSidebar(){
   const data=await getJSON("/api/sidebar");
-  AUTH=!!data.auth; if(!data.ok){ $("#sidebar").innerHTML=`<div class="err">${esc(data.error||"error")}</div>`; return; }
+  READ_ONLY=!!data.read_only; AUTH=!!data.auth&&!READ_ONLY;
+  const add=$("#add-btn"); if(add){ add.disabled=READ_ONLY; add.title=READ_ONLY?"Read-only mode is enabled":"Add to-do or project"; }
+  const badge=$("#readonly-badge"); if(badge) badge.style.display=READ_ONLY?"inline-flex":"none";
+  if(!data.ok){ $("#sidebar").innerHTML=`<div class="err">${esc(data.error||"error")}</div>`; return; }
   SIDEBAR=data.sidebar; renderSidebar();
 }
 function renderSidebar(){
@@ -919,7 +940,18 @@ function resolveList(id){
 }
 
 // --- list view ---
-let LIST_ITEMS=[], LIST_KIND="", LIST_NOTES=null, CUR_FILTER=null, LIST_ROLLUP=true;
+let LIST_ITEMS=[], LIST_SOURCE_ITEMS=[], LIST_KIND="", LIST_NOTES=null, CUR_FILTER=null, LIST_ROLLUP=true;
+let SORT_MODE=localStorage.getItem("task-sort")||"things";
+function sortTaskItems(items){
+  if(SORT_MODE==="things") return items.slice();
+  const [field,dir]=SORT_MODE.split("-");
+  return items.map((item,index)=>({item,index})).sort((a,b)=>{
+    const av=a.item[field]||"", bv=b.item[field]||"";
+    if(!av&&!bv) return a.index-b.index;
+    if(!av) return 1; if(!bv) return -1;
+    const cmp=av.localeCompare(bv); return (dir==="desc"?-cmp:cmp)||(a.index-b.index);
+  }).map(x=>x.item);
+}
 async function renderList(sel, view="list"){
   const matrix=view==="matrix", levels=view==="levels", cards=view==="cards", timeline=view==="timeline";
   MODE=view; CUR_BOARD=null; SEL=sel;
@@ -929,12 +961,14 @@ async function renderList(sel, view="list"){
   setHeadIcon(sel); $("#head-title").textContent=sel.title;
   setHeadEditable(sel.kind==="project"?"project":null, sel.id);
   $("#viewtog").classList.add("show");
+  $("#sort-select").value=SORT_MODE;
   $("#vt-list").classList.toggle("on",view==="list"); $("#vt-matrix").classList.toggle("on",matrix); $("#vt-levels").classList.toggle("on",levels); $("#vt-cards").classList.toggle("on",cards); $("#vt-timeline").classList.toggle("on",timeline);
   $(".main").classList.toggle("fill", matrix||levels||timeline);
   const c=$("#content"); $("#filterbar").classList.remove("show"); c.innerHTML=`<div class="empty loading">loading…</div>`;
   const data=await getJSON("/api/items?id="+encodeURIComponent(sel.id));
   if(!data.ok){ c.innerHTML=`<div class="err">${esc(data.error||"error")}</div>`; return; }
-  LIST_ITEMS=data.items; LIST_KIND=data.kind; LIST_NOTES=data.notes||null; CUR_FILTER=null; LIST_ROLLUP=data.rollup!==false;
+  LIST_SOURCE_ITEMS=data.items; LIST_ITEMS=sortTaskItems(LIST_SOURCE_ITEMS);
+  LIST_KIND=data.kind; LIST_NOTES=data.notes||null; CUR_FILTER=null; LIST_ROLLUP=data.rollup!==false;
   $("#rollup-vt").classList.toggle("on", LIST_KIND==="area" && LIST_ROLLUP);
   LAST_ITEMS={}; LIST_ITEMS.forEach(it=>{ LAST_ITEMS[it.uuid]=it.title; });
   $("#organize-btn").style.display=(view==="list"&&(LIST_KIND==="project"||LIST_KIND==="area"||sel.id==="inbox"))?"flex":"none";
@@ -1083,6 +1117,12 @@ function metaHtml(it){ let m="";
   (it.tags||[]).forEach(t=>m+=`<span class="pill">${esc(t)}</span>`);
   if(it.deadline){ const od=it.deadline<new Date().toISOString().slice(0,10); m+=`<span class="due">${od?'<span class="dot"></span>':"⚑"} ${it.deadline}</span>`; }
   return m; }
+function dateMetaHtml(it){
+  const parts=[];
+  if(it.created) parts.push("Created "+esc(String(it.created).slice(0,16)));
+  if(it.modified) parts.push("Modified "+esc(String(it.modified).slice(0,16)));
+  return parts.join(" · ");
+}
 function rowEl(it){
   const done=it.status==="completed",cancel=it.status==="canceled";
   const row=document.createElement("div"); row.className="row"+(done||cancel?" is-done":"")+(SELECTED.has(it.uuid)?" selected":"");
@@ -1092,7 +1132,8 @@ function rowEl(it){
   row.addEventListener("dragstart",e=>{ e.dataTransfer.setData("text/id",it.uuid); row.classList.add("dragging"); document.body.classList.add("dragging-task"); });
   row.addEventListener("dragend",()=>{ row.classList.remove("dragging"); document.body.classList.remove("dragging-task"); });
   const m=metaHtml(it);
-  row.innerHTML=`<span class="box ${done?"done":cancel?"cancel":""}"></span><span class="title">${esc(it.title||"(untitled)")}</span>`+(m?`<span class="meta">${m}</span>`:"");
+  const dm=dateMetaHtml(it);
+  row.innerHTML=`<span class="box ${done?"done":cancel?"cancel":""}"></span><span class="title-stack"><span class="title">${esc(it.title||"(untitled)")}</span>${dm?`<span class="date-meta">${dm}</span>`:""}</span>`+(m?`<span class="meta">${m}</span>`:"");
   if(!done&&!cancel){ const box=row.querySelector(".box"); box.title="Complete"; box.style.cursor="pointer";
     box.onclick=(e)=>{ e.stopPropagation(); box.classList.add("done");   // optimistic: the ✓ pops now, not after the round-trip
       applyStatus(it.uuid,"completed").then(ok=>{ if(ok) rerenderCurrent(); else box.classList.remove("done"); }); }; }
@@ -1573,6 +1614,7 @@ function toggleEditor(id, tool){
 }
 // --- create mode: the edit card, reused for a brand-new to-do/project ---
 function openCreate(kind){
+  if(READ_ONLY){ alert("Read-only mode is enabled. Launch without SUUR_THINGS_READ_ONLY to create tasks."); return; }
   EDIT_NEW=true; EDIT_ID=null; EDIT_KIND=kind||"todo"; clearPending();
   ["f-title","f-notes","f-when","f-deadline","f-tags"].forEach(id=>{ $("#"+id).value=""; $("#"+id).disabled=false; });
   $("#f-checklist").innerHTML="";
@@ -2063,6 +2105,7 @@ function wireStatic(){
   on("#prefs-btn",openPrefs);
   on("#about-link",()=>go("#about"));
   on("#rollup-vt",toggleRollupPill);
+  $("#sort-select").onchange=e=>{ SORT_MODE=e.target.value; localStorage.setItem("task-sort",SORT_MODE); if(SEL) renderList(SEL,MODE); };
   for(const v of ["list","matrix","levels","cards","timeline"]) on("#vt-"+v,()=>setListView(v));
   on("#organize-btn",startOrganize);
   on("#board-gear",openBoardSettings);

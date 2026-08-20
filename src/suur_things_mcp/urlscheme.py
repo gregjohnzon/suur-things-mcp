@@ -9,6 +9,7 @@ Docs: https://culturedcode.com/things/support/articles/2803573/
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterable
 from urllib.parse import quote
@@ -19,9 +20,20 @@ SCHEME = "things:///"
 # Things → Settings → General → "Enable Things URLs" → Manage.
 AUTH_REQUIRED = {"update", "update-project"}
 
+# In explicit read-only mode, fail closed: every Things URL command is treated as
+# mutating unless it is listed here. This is stricter than merely omitting the
+# auth token because Things permits create-only URL commands without a token.
+NON_MUTATING_COMMANDS = {"show"}
+
 
 class ThingsURLError(RuntimeError):
     """Raised when a URL command cannot be built or executed."""
+
+
+def read_only() -> bool:
+    """Whether all Things mutations are disabled for this process."""
+    value = os.environ.get("SUUR_THINGS_READ_ONLY", "").strip().lower()
+    return value not in {"", "0", "false", "no", "off"}
 
 
 def _encode(value: str) -> str:
@@ -91,6 +103,10 @@ def execute(
 
     Returns the executed URL (with the token redacted) for confirmation.
     """
+    if read_only() and command not in NON_MUTATING_COMMANDS:
+        raise ThingsURLError(
+            f"The '{command}' command is disabled because SUUR_THINGS_READ_ONLY is enabled."
+        )
     params = dict(params)
     needs_auth = (command in AUTH_REQUIRED) if requires_auth is None else requires_auth
     if needs_auth:

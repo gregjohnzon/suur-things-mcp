@@ -271,6 +271,7 @@ Three tiers — important if you switch machines:
 |---------|---------|
 | `THINGS_AUTH_TOKEN` | Required to modify existing items (tools) and to edit/move in the dashboard |
 | `THINGS_DB` | Override the SQLite path (e.g. point at a backup for testing) |
+| `SUUR_THINGS_READ_ONLY` | Disable every Things mutation, including token-free create commands; local dashboard overlays still work |
 | `SUUR_THINGS_CONFIG` | Override the `board.json` path |
 | `SUUR_THINGS_EDITOR` / `SUUR_THINGS_TERMINAL` | Default editor command / terminal app for repo-launch buttons |
 | `SUUR_THINGS_AGENT` | Which CLI the ✨ organize button spawns (`claude` / `codex`) |

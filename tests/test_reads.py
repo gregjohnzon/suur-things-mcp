@@ -88,3 +88,5 @@ def test_card_projection_is_compact(things_db):
     assert card["has_notes"] is True
     assert "notes" not in card
     assert card["tags"] == ["urgent"]
+    assert card["created"]
+    assert card["modified"]
