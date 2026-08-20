@@ -98,3 +98,26 @@ def test_json_update_requires_token(monkeypatch):
     monkeypatch.setattr(urlscheme, "run_url", lambda url: None)
     with pytest.raises(ThingsURLError, match="auth token"):
         execute("json", {"data": "[...]"}, auth_token=None, requires_auth=True)
+
+
+def test_explicit_read_only_blocks_create_and_update(monkeypatch):
+    ran = []
+    monkeypatch.setenv("SUUR_THINGS_READ_ONLY", "1")
+    monkeypatch.setattr(urlscheme, "run_url", ran.append)
+
+    for command in ("add", "add-project", "update", "update-project", "json"):
+        with pytest.raises(ThingsURLError, match="SUUR_THINGS_READ_ONLY"):
+            execute(command, {"title": "blocked"}, auth_token="token")
+
+    assert ran == []
+
+
+def test_explicit_read_only_still_allows_show(monkeypatch):
+    ran = []
+    monkeypatch.setenv("SUUR_THINGS_READ_ONLY", "true")
+    monkeypatch.setattr(urlscheme, "run_url", ran.append)
+
+    returned = execute("show", {"id": "today"})
+
+    assert returned == "things:///show?id=today"
+    assert ran == [returned]

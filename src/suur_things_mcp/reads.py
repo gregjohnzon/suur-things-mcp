@@ -167,6 +167,8 @@ def _card(item: dict) -> dict:
         "deadline": item.get("deadline"),
         "start_date": item.get("start_date"),
         "start": item.get("start"),
+        "created": item.get("created"),
+        "modified": item.get("modified"),
         "tags": item.get("tags"),
         "has_notes": bool(item.get("notes")),
         "link": _first_url(item),
